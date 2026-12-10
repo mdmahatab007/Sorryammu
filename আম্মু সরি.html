@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>আম্মু সরি</title>
+<meta name="claude:search" content="A Bengali sorry page for Ammu (mom). Sorry emojis float around the screen and a soft sad melody plays after a tap. A simple apology card in night blue and pink.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;800&display=swap">
+<style>
+/* one screen: big message centred, music button under it, emojis drifting behind */
+:root{--sky:#1d2145;--glow:#3a2f63;--ink:#fff4ee;--rose:#ff8fab;--font:"Baloo Da 2","Hind Siliguri","Noto Sans Bengali",sans-serif;color-scheme:dark}
+html,body{height:100%}
+body{background:radial-gradient(circle at 50% 42%,var(--glow),var(--sky) 70%);background-color:var(--sky);color:var(--ink);font-family:var(--font);overflow:hidden}
+main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;text-align:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
+.face{font-size:5rem;line-height:1}
+h1{margin:0;font-weight:800;font-size:clamp(2.4rem,10vw,5.5rem);line-height:1.4;text-shadow:0 4px 24px #0008;overflow-wrap:anywhere}
+button{font:500 1.15rem var(--font);color:var(--sky);background:var(--rose);border:0;border-radius:99px;padding:.7rem 1.6rem;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#sky span{position:absolute;left:0;top:0;will-change:transform}
+</style>
+<div id="sky" aria-hidden="true"></div>
+<main>
+  <div class="face" aria-hidden="true">🥺</div>
+  <h1 lang="bn">আম্মু সরিইইইইইই</h1>
+  <button id="music" type="button" aria-pressed="false">🎵 গান চালু করো</button>
+</main>
+<script>
+// floating emojis: drift in random directions and bounce off the edges
+const sky=document.getElementById('sky'),faces=['🥺','😢','😭','🥹','🙏','💔','😔','❤️'];
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const items=Array.from({length:innerWidth<600?16:28},(_,i)=>{
+  const el=document.createElement('span');el.textContent=faces[i%faces.length];
+  el.style.fontSize=rnd(1.5,3)+'rem';el.style.opacity=rnd(.55,.95);sky.appendChild(el);
+  return{el,x:rnd(0,innerWidth-48),y:rnd(0,innerHeight-48),vx:rnd(-45,45),vy:rnd(-45,45)};
+});
+const draw=p=>p.el.style.transform=`translate(${p.x}px,${p.y}px)`;
+items.forEach(draw);
+let last=performance.now();
+function tick(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  for(const p of items){
+    p.vx=Math.max(-60,Math.min(60,p.vx+rnd(-40,40)*dt));
+    p.vy=Math.max(-60,Math.min(60,p.vy+rnd(-40,40)*dt));
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const mx=innerWidth-p.el.offsetWidth,my=innerHeight-p.el.offsetHeight;
+    if(p.x<0||p.x>mx){p.vx*=-1;p.x=Math.max(0,Math.min(mx,p.x))}
+    if(p.y<0||p.y>my){p.vy*=-1;p.y=Math.max(0,Math.min(my,p.y))}
+    draw(p);
+  }
+  requestAnimationFrame(tick);
+}
+if(!still)requestAnimationFrame(tick);
+
+// original sad melody (A minor), synthesised in the browser so no audio file is needed
+const btn=document.getElementById('music');
+let ac,master,timer,nextBar=0,bar=0,on=false;
+const hz=n=>440*Math.pow(2,(n-69)/12);
+const bars=[
+  {chord:[45,52,57],tune:[76,72,71,72]},
+  {chord:[41,48,53],tune:[72,69,67,69]},
+  {chord:[38,45,50],tune:[69,74,72,69]},
+  {chord:[40,47,52],tune:[71,68,71,null]}
+];
+function note(n,t,len,vol){
+  [[1,1],[2,.25]].forEach(([mult,level])=>{
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.type='sine';o.frequency.value=hz(n)*mult;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol*level,t+.03);
+    g.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(g).connect(master);o.start(t);o.stop(t+len+.05);
+  });
+}
+function schedule(){
+  while(nextBar<ac.currentTime+1){
+    const b=bars[bar%bars.length],beat=.8;
+    b.chord.concat(b.chord[1]).forEach((n,i)=>note(n,nextBar+i*beat,2.4,.14));
+    b.tune.forEach((n,i)=>{if(n!==null)note(n,nextBar+i*beat,1.8,.22)});
+    nextBar+=beat*4;bar++;
+  }
+}
+function start(){
+  if(on)return;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC){btn.textContent='এই ব্রাউজারে গান বাজবে না';return}
+  ac=new AC();master=ac.createGain();master.gain.value=.8;master.connect(ac.destination);
+  ac.resume();on=true;bar=0;nextBar=ac.currentTime+.1;schedule();timer=setInterval(schedule,250);
+  btn.textContent='🔇 গান বন্ধ করো';btn.setAttribute('aria-pressed','true');
+}
+function stop(){
+  if(!on)return;on=false;clearInterval(timer);ac.close();
+  btn.textContent='🎵 গান চালু করো';btn.setAttribute('aria-pressed','false');
+}
+btn.addEventListener('click',e=>{e.stopPropagation();on?stop():start()});
+// browsers block sound until a tap, so the first tap anywhere starts the music
+document.addEventListener('click',start,{once:true});
+</script>
+
+</body></html>
